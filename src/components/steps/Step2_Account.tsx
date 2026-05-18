@@ -134,6 +134,7 @@ export default function Step2_Account() {
         <h3 className={sectionTitle}>Resource Naming</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {provider === 'aws' && rf('resource_prefix')}
+          {provider === 'aws' && rf('workspace_display_name')}
           {provider === 'azure' && rf('resource_suffix')}
           {provider === 'gcp' && rf('workspace_name')}
         </div>
