@@ -48,8 +48,8 @@ function minimalCustomValues(): FormValues {
     custom_vpc_id: 'vpc-12345',
     custom_private_subnet_ids: ['subnet-aaa', 'subnet-bbb'],
     custom_sg_id: 'sg-12345',
-    custom_relay_vpce_id: 'vpce-relay-123',
-    custom_workspace_vpce_id: 'vpce-ws-456',
+    custom_scc_relay_vpce_id: 'vpce-relay-123',
+    custom_general_access_vpce_id: 'vpce-ws-456',
   };
 }
 
@@ -147,8 +147,8 @@ describe('generateAwsTfvars', () => {
     expect(output).toContain('# custom_vpc_id');
     expect(output).toContain('# custom_private_subnet_ids');
     expect(output).toContain('# custom_sg_id');
-    expect(output).toContain('# custom_relay_vpce_id');
-    expect(output).toContain('# custom_workspace_vpce_id');
+    expect(output).toContain('# custom_general_access_vpce_id');
+    expect(output).toContain('# custom_scc_relay_vpce_id');
   });
 
   // ── Network Configuration (custom mode) ───────────────────────────────────
@@ -163,8 +163,8 @@ describe('generateAwsTfvars', () => {
     expect(output).toContain('custom_vpc_id = "vpc-12345"');
     expect(output).toContain('custom_private_subnet_ids = ["subnet-aaa", "subnet-bbb"]');
     expect(output).toContain('custom_sg_id = "sg-12345"');
-    expect(output).toContain('custom_relay_vpce_id = "vpce-relay-123"');
-    expect(output).toContain('custom_workspace_vpce_id = "vpce-ws-456"');
+    expect(output).toContain('custom_scc_relay_vpce_id = "vpce-relay-123"');
+    expect(output).toContain('custom_general_access_vpce_id = "vpce-ws-456"');
   });
 
   it('comments out isolated network vars in custom mode', () => {

@@ -10,8 +10,8 @@ const CUSTOM_FIELD_NAMES = [
   'custom_vpc_id',
   'custom_private_subnet_ids',
   'custom_sg_id',
-  'custom_relay_vpce_id',
-  'custom_workspace_vpce_id',
+  'custom_scc_relay_vpce_id',
+  'custom_general_access_vpce_id',
 ] as const;
 
 export default function AWSCustomNetwork() {

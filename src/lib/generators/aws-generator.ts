@@ -136,11 +136,11 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
       '# Ensure that Private DNS names have been enabled for Databricks PrivateLink endpoints.',
     );
     lines.push('');
-    lines.push('# custom_vpc_id             = ""');
-    lines.push('# custom_private_subnet_ids = ["", ""]');
-    lines.push('# custom_sg_id              = ""');
-    lines.push('# custom_relay_vpce_id      = ""');
-    lines.push('# custom_workspace_vpce_id  = ""');
+    lines.push('# custom_vpc_id                  = ""');
+    lines.push('# custom_private_subnet_ids      = ["", ""]');
+    lines.push('# custom_sg_id                   = ""');
+    lines.push('# custom_general_access_vpce_id  = ""');
+    lines.push('# custom_scc_relay_vpce_id       = ""');
   } else {
     lines.push('# ISOLATED NETWORK CONFIGURATION');
     lines.push('# Uncomment and configure the following variables for isolated networking:');
@@ -166,8 +166,8 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
     lines.push(renderVar('custom_vpc_id', v('custom_vpc_id')));
     lines.push(renderVar('custom_private_subnet_ids', v('custom_private_subnet_ids')));
     lines.push(renderVar('custom_sg_id', v('custom_sg_id')));
-    lines.push(renderVar('custom_relay_vpce_id', v('custom_relay_vpce_id')));
-    lines.push(renderVar('custom_workspace_vpce_id', v('custom_workspace_vpce_id')));
+    lines.push(renderVar('custom_general_access_vpce_id', v('custom_general_access_vpce_id')));
+    lines.push(renderVar('custom_scc_relay_vpce_id', v('custom_scc_relay_vpce_id')));
   }
   lines.push('');
 
