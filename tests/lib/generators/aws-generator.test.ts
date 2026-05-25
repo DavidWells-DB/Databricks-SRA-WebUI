@@ -48,8 +48,8 @@ function minimalCustomValues(): FormValues {
     custom_vpc_id: 'vpc-12345',
     custom_private_subnet_ids: ['subnet-aaa', 'subnet-bbb'],
     custom_sg_id: 'sg-12345',
-    custom_relay_vpce_id: 'vpce-relay-123',
-    custom_workspace_vpce_id: 'vpce-ws-456',
+    custom_scc_relay_vpce_id: 'vpce-relay-123',
+    custom_general_access_vpce_id: 'vpce-ws-456',
   };
 }
 
@@ -147,8 +147,8 @@ describe('generateAwsTfvars', () => {
     expect(output).toContain('# custom_vpc_id');
     expect(output).toContain('# custom_private_subnet_ids');
     expect(output).toContain('# custom_sg_id');
-    expect(output).toContain('# custom_relay_vpce_id');
-    expect(output).toContain('# custom_workspace_vpce_id');
+    expect(output).toContain('# custom_general_access_vpce_id');
+    expect(output).toContain('# custom_scc_relay_vpce_id');
   });
 
   // ── Network Configuration (custom mode) ───────────────────────────────────
@@ -163,8 +163,8 @@ describe('generateAwsTfvars', () => {
     expect(output).toContain('custom_vpc_id = "vpc-12345"');
     expect(output).toContain('custom_private_subnet_ids = ["subnet-aaa", "subnet-bbb"]');
     expect(output).toContain('custom_sg_id = "sg-12345"');
-    expect(output).toContain('custom_relay_vpce_id = "vpce-relay-123"');
-    expect(output).toContain('custom_workspace_vpce_id = "vpce-ws-456"');
+    expect(output).toContain('custom_scc_relay_vpce_id = "vpce-relay-123"');
+    expect(output).toContain('custom_general_access_vpce_id = "vpce-ws-456"');
   });
 
   it('comments out isolated network vars in custom mode', () => {
@@ -251,6 +251,80 @@ describe('generateAwsTfvars', () => {
     values.databricks_gov_shard = 'civilian';
     const output = generateAwsTfvars(values, isolatedMode);
     expect(output).toContain('databricks_gov_shard = "civilian"');
+  });
+
+  // ── workspace_display_name ────────────────────────────────────────────────
+
+  it('emits workspace_display_name commented when not provided', () => {
+    const output = generateAwsTfvars(minimalIsolatedValues(), isolatedMode);
+    expect(output).toContain('# workspace_display_name = ""');
+  });
+
+  it('emits workspace_display_name uncommented when provided', () => {
+    const values = minimalIsolatedValues();
+    values.workspace_display_name = 'Production Analytics';
+    const output = generateAwsTfvars(values, isolatedMode);
+    expect(output).toContain('workspace_display_name = "Production Analytics"');
+    expect(output).not.toContain('# workspace_display_name');
+  });
+
+  // ── create_service_direct_vpce (isolated only) ────────────────────────────
+
+  it('emits create_service_direct_vpce = false by default in isolated mode', () => {
+    const output = generateAwsTfvars(minimalIsolatedValues(), isolatedMode);
+    expect(output).toContain('create_service_direct_vpce = false');
+  });
+
+  it('emits create_service_direct_vpce = true when set', () => {
+    const values = minimalIsolatedValues();
+    values.create_service_direct_vpce = true;
+    const output = generateAwsTfvars(values, isolatedMode);
+    expect(output).toContain('create_service_direct_vpce = true');
+  });
+
+  it('does not emit create_service_direct_vpce in custom mode', () => {
+    const output = generateAwsTfvars(minimalCustomValues(), customMode);
+    expect(output).not.toContain('create_service_direct_vpce =');
+  });
+
+  // ── Custom-mode service_direct + MWS endpoint IDs ─────────────────────────
+
+  it('emits custom_service_direct_vpce_id and MWS ids commented when not provided in custom mode', () => {
+    const output = generateAwsTfvars(minimalCustomValues(), customMode);
+    expect(output).toContain('# custom_service_direct_vpce_id = ""');
+    expect(output).toContain('# custom_general_access_mws_vpce_id = ""');
+    expect(output).toContain('# custom_scc_relay_mws_vpce_id = ""');
+    expect(output).toContain('# custom_service_direct_mws_vpce_id = ""');
+  });
+
+  it('emits custom_general_access_mws_vpce_id uncommented when provided', () => {
+    const values = minimalCustomValues();
+    values.custom_general_access_mws_vpce_id = 'a1b2c3d4-e5f6-7890-abcd-ef1234567890';
+    const output = generateAwsTfvars(values, customMode);
+    expect(output).toContain('custom_general_access_mws_vpce_id = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"');
+  });
+
+  // ── custom_metastore_name ─────────────────────────────────────────────────
+
+  it('omits custom_metastore_name when not provided', () => {
+    const output = generateAwsTfvars(minimalIsolatedValues(), isolatedMode);
+    expect(output).not.toContain('custom_metastore_name');
+  });
+
+  it('emits custom_metastore_name when set and metastore_exists is false', () => {
+    const values = minimalIsolatedValues();
+    values.metastore_exists = false;
+    values.custom_metastore_name = 'my-metastore';
+    const output = generateAwsTfvars(values, isolatedMode);
+    expect(output).toContain('custom_metastore_name = "my-metastore"');
+  });
+
+  it('omits custom_metastore_name when metastore_exists is true even if name is set', () => {
+    const values = minimalIsolatedValues();
+    values.metastore_exists = true;
+    values.custom_metastore_name = 'should-not-appear';
+    const output = generateAwsTfvars(values, isolatedMode);
+    expect(output).not.toContain('custom_metastore_name');
   });
 
   // ── Structural checks ────────────────────────────────────────────────────

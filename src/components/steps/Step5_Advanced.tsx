@@ -120,6 +120,7 @@ export default function Step5_Advanced() {
   // ── Feature Flags ─────────────────────────────────────────────────────────
   const featureFlagNames = [
     'metastore_exists',
+    'custom_metastore_name',
     'audit_log_delivery_exists',
     'enable_security_analysis_tool',
     'provision_regional_metastore',

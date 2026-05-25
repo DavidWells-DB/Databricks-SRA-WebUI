@@ -96,6 +96,16 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
   lines.push(renderVar('resource_prefix', v('resource_prefix')));
   lines.push('');
 
+  // workspace_display_name — optional. Emit when set, comment out otherwise.
+  const displayNameVal = v('workspace_display_name');
+  lines.push('# Optional human-readable name shown in the Databricks UI. Defaults to resource_prefix if unset.');
+  if (displayNameVal && displayNameVal !== '') {
+    lines.push(renderVar('workspace_display_name', displayNameVal));
+  } else {
+    lines.push('# workspace_display_name = ""');
+  }
+  lines.push('');
+
   // ── Network Configuration ──────────────────────────────────────────────────
   lines.push('# -----------------------------------------------------------------------------');
   lines.push('# Network Configuration');
@@ -126,6 +136,18 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
       lines.push(renderVar('sg_egress_ports', ports));
     }
     lines.push('');
+
+    // create_service_direct_vpce — opt-in. Only emit when explicitly true.
+    lines.push('# Service Direct is a front-end endpoint that can be shared across workspaces in the same VPC.');
+    lines.push('# Set to true only if you want SRA to create a new Service Direct VPC endpoint for this workspace.');
+    lines.push('# Unavailable in GovCloud regions.');
+    if (v('create_service_direct_vpce') === true) {
+      lines.push('create_service_direct_vpce = true');
+    } else {
+      lines.push('create_service_direct_vpce = false');
+    }
+    lines.push('');
+
     lines.push('# CUSTOM NETWORK CONFIGURATION');
     lines.push('# Uncomment and configure the following variables for custom networking:');
     lines.push('# Required when using network_configure = "custom"');
@@ -136,11 +158,19 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
       '# Ensure that Private DNS names have been enabled for Databricks PrivateLink endpoints.',
     );
     lines.push('');
-    lines.push('# custom_vpc_id             = ""');
-    lines.push('# custom_private_subnet_ids = ["", ""]');
-    lines.push('# custom_sg_id              = ""');
-    lines.push('# custom_relay_vpce_id      = ""');
-    lines.push('# custom_workspace_vpce_id  = ""');
+    lines.push('# custom_vpc_id                      = ""');
+    lines.push('# custom_private_subnet_ids          = ["", ""]');
+    lines.push('# custom_sg_id                       = ""');
+    lines.push('# custom_general_access_vpce_id      = ""');
+    lines.push('# custom_scc_relay_vpce_id           = ""');
+    lines.push('# custom_service_direct_vpce_id      = ""    # Optional');
+    lines.push('');
+    lines.push('# If your AWS VPC endpoints are ALREADY registered with Databricks (e.g. shared across multiple workspaces),');
+    lines.push('# provide the Databricks-side MWS VPC endpoint IDs here instead. When set, the corresponding *_vpce_id');
+    lines.push('# above is ignored and SRA will skip registering the AWS VPC endpoint with Databricks.');
+    lines.push('# custom_general_access_mws_vpce_id  = ""');
+    lines.push('# custom_scc_relay_mws_vpce_id       = ""');
+    lines.push('# custom_service_direct_mws_vpce_id  = ""');
   } else {
     lines.push('# ISOLATED NETWORK CONFIGURATION');
     lines.push('# Uncomment and configure the following variables for isolated networking:');
@@ -166,8 +196,12 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
     lines.push(renderVar('custom_vpc_id', v('custom_vpc_id')));
     lines.push(renderVar('custom_private_subnet_ids', v('custom_private_subnet_ids')));
     lines.push(renderVar('custom_sg_id', v('custom_sg_id')));
-    lines.push(renderVar('custom_relay_vpce_id', v('custom_relay_vpce_id')));
-    lines.push(renderVar('custom_workspace_vpce_id', v('custom_workspace_vpce_id')));
+    lines.push(renderVar('custom_general_access_vpce_id', v('custom_general_access_vpce_id')));
+    lines.push(renderVar('custom_scc_relay_vpce_id', v('custom_scc_relay_vpce_id')));
+    lines.push(renderVar('custom_service_direct_vpce_id', v('custom_service_direct_vpce_id'), true));
+    lines.push(renderVar('custom_general_access_mws_vpce_id', v('custom_general_access_mws_vpce_id'), true));
+    lines.push(renderVar('custom_scc_relay_mws_vpce_id', v('custom_scc_relay_mws_vpce_id'), true));
+    lines.push(renderVar('custom_service_direct_mws_vpce_id', v('custom_service_direct_mws_vpce_id'), true));
   }
   lines.push('');
 
@@ -179,6 +213,13 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
 
   // metastore_exists — required (no default), always output
   lines.push(renderVar('metastore_exists', v('metastore_exists') ?? false));
+
+  // custom_metastore_name — optional. Only relevant when metastore_exists = false.
+  const metastoreNameVal = v('custom_metastore_name');
+  if (v('metastore_exists') !== true && metastoreNameVal && metastoreNameVal !== '') {
+    lines.push('# Optional name for the Unity Catalog metastore. Defaults to "${var.region}-unity-catalog" if unset.');
+    lines.push(renderVar('custom_metastore_name', metastoreNameVal));
+  }
 
   // audit_log_delivery_exists — default: false. Only output if true.
   if (v('audit_log_delivery_exists') === true) {

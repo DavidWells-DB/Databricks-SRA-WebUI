@@ -9,6 +9,8 @@ import SubnetAllocationCard from '../../common/SubnetAllocationCard';
 import ListEditor from '../../common/ListEditor';
 import SubnetVisualizer from '../../network/SubnetVisualizer';
 import SecurityRulesDisplay from '../../network/SecurityRulesDisplay';
+import FormField from '../../common/FormField';
+import ConditionalSection from '../../common/ConditionalSection';
 
 const DEFAULT_EGRESS_PORTS = [
   '443', '2443', '5432', '6666', '8443', '8444',
@@ -20,7 +22,7 @@ function getVariable(name: string) {
 }
 
 export default function AWSIsolatedNetwork() {
-  const { setField, getFieldValue } = useConfig();
+  const { setField, getFieldValue, state } = useConfig();
 
   const vpcCidr = (getFieldValue('vpc_cidr_range') as string) || '10.0.0.0/18';
   const privateSubnets = (getFieldValue('private_subnets_cidr') as string[]) || [];
@@ -218,6 +220,34 @@ export default function AWSIsolatedNetwork() {
           <SubnetVisualizer vpcCidr={vpcCidr} subnets={visualizerSubnets} />
         </div>
       )}
+
+      {/* 5b. Service Direct opt-in (not available in GovCloud) */}
+      {(() => {
+        const variable = getVariable('create_service_direct_vpce');
+        if (!variable) return null;
+        return (
+          <ConditionalSection
+            conditions={variable.ui.visibleWhen ?? []}
+            values={state.values}
+          >
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+              <h4 className="mb-2 text-sm font-medium text-[var(--color-text)]">
+                Service Direct (front-end PrivateLink)
+              </h4>
+              <p className="text-xs text-[var(--color-text-secondary)] mb-3">
+                Service Direct is typically shared across workspaces in the same VPC,
+                so SRA does not create one by default. Enable this only if you want a
+                new Service Direct endpoint provisioned for this deployment.
+              </p>
+              <FormField
+                variable={variable}
+                value={getFieldValue('create_service_direct_vpce')}
+                onChange={setField}
+              />
+            </div>
+          </ConditionalSection>
+        );
+      })()}
 
       {/* 6. Network Security — display rules + integrated editable egress ports */}
       <SecurityRulesDisplay provider="aws">
