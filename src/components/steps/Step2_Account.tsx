@@ -57,7 +57,9 @@ function renderField(
 
 export default function Step2_Account() {
   const { state, getFieldValue, setField, completeStep } = useConfig();
-  const { provider } = state;
+  const { provider, deploymentMode } = state;
+  // Serverless-only AWS workspaces create no AWS resources, so no AWS account ID is required.
+  const isAwsServerless = provider === 'aws' && deploymentMode === 'serverless';
 
   const schema =
     provider === 'aws'
@@ -95,7 +97,7 @@ export default function Step2_Account() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {provider === 'aws' && (
             <>
-              {rf('aws_account_id')}
+              {!isAwsServerless && rf('aws_account_id')}
               {rf('region')}
             </>
           )}

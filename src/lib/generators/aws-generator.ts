@@ -52,6 +52,7 @@ function renderVar(
 export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): string {
   const merged: FormValues = { ...values, ...mode.fixedValues };
   const v = (name: string): unknown => merged[name];
+  const isServerless = merged.compute_mode === 'SERVERLESS';
   const isIsolated = merged.network_configuration === 'isolated';
 
   const lines: string[] = [];
@@ -63,13 +64,34 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
   lines.push('# =============================================================================');
   lines.push('');
 
+  // ── Compute Mode ─────────────────────────────────────────────────────────────
+  lines.push('# Workspace compute mode: "HYBRID" (classic customer-managed VPC, serverless available)');
+  lines.push('# or "SERVERLESS" (serverless-only; no AWS resources are created).');
+  lines.push(renderVar('compute_mode', v('compute_mode') ?? 'HYBRID'));
+  lines.push('');
+
   // ── AWS Variables ──────────────────────────────────────────────────────────
+  // Serverless-only workspaces create no AWS resources, so aws_account_id is not required.
   lines.push('# -----------------------------------------------------------------------------');
   lines.push('# AWS Variables');
   lines.push('# -----------------------------------------------------------------------------');
   lines.push('');
-  lines.push('# AWS account ID where resources will be deployed');
-  lines.push(renderVar('aws_account_id', v('aws_account_id')));
+  const acct = v('aws_account_id');
+  if (isServerless) {
+    lines.push('# aws_account_id is not required for SERVERLESS deployments (no AWS resources are created).');
+    if (acct && acct !== '') {
+      lines.push(renderVar('aws_account_id', acct));
+    } else {
+      lines.push('# aws_account_id = ""');
+    }
+  } else {
+    lines.push('# AWS account ID where resources will be deployed');
+    if (acct && acct !== '') {
+      lines.push(renderVar('aws_account_id', acct));
+    } else {
+      lines.push('aws_account_id = ""  # Required — fill in before running terraform');
+    }
+  }
   lines.push('');
   lines.push('# AWS region for deployment');
   lines.push(renderVar('region', v('region')));
@@ -107,6 +129,16 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
   lines.push('');
 
   // ── Network Configuration ──────────────────────────────────────────────────
+  // Serverless-only workspaces create no customer VPC or PrivateLink endpoints, so the
+  // network configuration variables are omitted entirely.
+  if (isServerless) {
+    lines.push('# -----------------------------------------------------------------------------');
+    lines.push('# Network Configuration');
+    lines.push('# -----------------------------------------------------------------------------');
+    lines.push('');
+    lines.push('# Not applicable for SERVERLESS: no customer VPC or PrivateLink endpoints are created.');
+    lines.push('');
+  } else {
   lines.push('# -----------------------------------------------------------------------------');
   lines.push('# Network Configuration');
   lines.push('# -----------------------------------------------------------------------------');
@@ -203,6 +235,7 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
     lines.push(renderVar('custom_scc_relay_mws_vpce_id', v('custom_scc_relay_mws_vpce_id'), true));
     lines.push(renderVar('custom_service_direct_mws_vpce_id', v('custom_service_direct_mws_vpce_id'), true));
   }
+  }
   lines.push('');
 
   // ── Feature Flags ──────────────────────────────────────────────────────────
@@ -222,7 +255,8 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
   }
 
   // audit_log_delivery_exists — default: false. Only output if true.
-  if (v('audit_log_delivery_exists') === true) {
+  // Skipped for serverless (S3 audit log delivery requires a customer bucket).
+  if (!isServerless && v('audit_log_delivery_exists') === true) {
     lines.push(renderVar('audit_log_delivery_exists', true));
   }
 
@@ -234,6 +268,21 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
   // enable_compliance_security_profile — default: false. Only output if true.
   if (v('enable_compliance_security_profile') === true) {
     lines.push(renderVar('enable_compliance_security_profile', true));
+  }
+
+  // enable_enhanced_security_monitoring — default: false. Only output if true.
+  if (v('enable_enhanced_security_monitoring') === true) {
+    lines.push(renderVar('enable_enhanced_security_monitoring', true));
+  }
+
+  // enable_automatic_cluster_update — default: false. Only output if true.
+  if (v('enable_automatic_cluster_update') === true) {
+    lines.push(renderVar('enable_automatic_cluster_update', true));
+  }
+
+  // disable_legacy_features_at_account_level — default: false. Only output if true.
+  if (v('disable_legacy_features_at_account_level') === true) {
+    lines.push(renderVar('disable_legacy_features_at_account_level', true));
   }
 
   // compliance_standards — required (no default), nullable. Always output.
@@ -251,8 +300,16 @@ export function generateAwsTfvars(values: FormValues, mode: DeploymentMode): str
 
   const optionalLines: string[] = [];
 
+  // context_based_ingress_ip_acl — optional IP-based ingress restriction on the network policy.
+  const ipAcl = v('context_based_ingress_ip_acl');
+  if (Array.isArray(ipAcl) && ipAcl.length > 0) {
+    optionalLines.push('# IP addresses/CIDRs allowed to access the workspace (context-based ingress). Verify before enabling to avoid lockout.');
+    optionalLines.push(renderVar('context_based_ingress_ip_acl', ipAcl));
+  }
+
+  // cmk_admin_arn — CMK is not created for serverless workspaces.
   const cmkVal = v('cmk_admin_arn');
-  if (cmkVal && cmkVal !== '') {
+  if (!isServerless && cmkVal && cmkVal !== '') {
     optionalLines.push('# CMK Admin ARN (required for non-root account CMK usage)');
     optionalLines.push(renderVar('cmk_admin_arn', cmkVal));
   }

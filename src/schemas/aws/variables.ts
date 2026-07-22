@@ -77,10 +77,11 @@ export const awsVariables: SchemaVariable[] = [
   {
     name: 'aws_account_id',
     terraformType: 'string',
-    description: 'ID of the AWS account.',
-    required: true,
+    description: 'ID of the AWS account. Not required when compute_mode is SERVERLESS, which creates no AWS resources.',
+    required: false,
     sensitive: true,
-    nullable: false,
+    default: null,
+    nullable: true,
     ui: {
       label: 'AWS Account ID',
       group: 'account',
@@ -158,6 +159,35 @@ export const awsVariables: SchemaVariable[] = [
       visibleWhen: [{ field: 'region', operator: 'eq', value: 'us-gov-west-1' }],
       helpText: 'Select the GovCloud shard type. Only applicable when region is us-gov-west-1.',
       width: 'half',
+    },
+  },
+
+  {
+    name: 'compute_mode',
+    terraformType: 'string',
+    description:
+      'Workspace compute mode. HYBRID deploys the classic customer-managed VPC workspace with serverless available alongside. SERVERLESS deploys a serverless-only workspace and creates no AWS resources.',
+    required: true,
+    sensitive: false,
+    default: 'HYBRID',
+    nullable: false,
+    validation: [
+      {
+        type: 'enum',
+        value: ['HYBRID', 'SERVERLESS'],
+        message: 'Valid values for var: compute_mode are (HYBRID, SERVERLESS).',
+      },
+    ],
+    ui: {
+      label: 'Compute Mode',
+      group: 'hidden',
+      order: 0,
+      inputType: 'select',
+      options: [
+        { value: 'HYBRID', label: 'Hybrid' },
+        { value: 'SERVERLESS', label: 'Serverless' },
+      ],
+      helpText: 'Set automatically by the deployment mode selection.',
     },
   },
 
@@ -470,6 +500,25 @@ export const awsVariables: SchemaVariable[] = [
       width: 'half',
     },
   },
+  {
+    name: 'context_based_ingress_ip_acl',
+    terraformType: 'list(string)',
+    description:
+      'Optional list of IP addresses/CIDRs used to limit access to the workspace based on IPs. Added to the network policy as ingress rules. Leave empty to apply no IP-based ingress restriction.',
+    required: false,
+    sensitive: false,
+    default: [],
+    nullable: false,
+    ui: {
+      label: 'Context-Based Ingress IP ACL',
+      group: 'network',
+      order: 15,
+      inputType: 'list-editor',
+      helpText:
+        'IP addresses/CIDRs allowed to access the workspace (context-based ingress on the network policy). Leave empty for no IP restriction. NOTE: verify all entries are correct before enabling to avoid a lockout.',
+      width: 'full',
+    },
+  },
 
   // ── Security group ──────────────────────────────────────────────────────────
   {
@@ -488,6 +537,57 @@ export const awsVariables: SchemaVariable[] = [
       placeholder: 'arn:aws:iam::123456789012:role/my-cmk-admin',
       helpText: 'ARN of the IAM principal that will administer the Customer Managed Key. If not set, the deploying principal is used.',
       width: 'full',
+    },
+  },
+  {
+    name: 'enable_enhanced_security_monitoring',
+    terraformType: 'bool',
+    description: 'Flag to enable enhanced security monitoring. Automatically enabled when the compliance security profile is enabled.',
+    required: false,
+    sensitive: true,
+    default: false,
+    nullable: false,
+    ui: {
+      label: 'Enable Enhanced Security Monitoring',
+      group: 'security',
+      order: 2,
+      inputType: 'checkbox',
+      helpText: 'Enable Enhanced Security Monitoring (ESM) on the workspace. Automatically enabled when the compliance security profile is on.',
+      width: 'half',
+    },
+  },
+  {
+    name: 'enable_automatic_cluster_update',
+    terraformType: 'bool',
+    description: 'Flag to enable automatic cluster update. Automatically enabled when the compliance security profile is enabled.',
+    required: false,
+    sensitive: true,
+    default: false,
+    nullable: false,
+    ui: {
+      label: 'Enable Automatic Cluster Update',
+      group: 'security',
+      order: 3,
+      inputType: 'checkbox',
+      helpText: 'Enable Automatic Cluster Update (ACU) on the workspace. Automatically enabled when the compliance security profile is on.',
+      width: 'half',
+    },
+  },
+  {
+    name: 'disable_legacy_features_at_account_level',
+    terraformType: 'bool',
+    description: 'Flag to disable legacy features (e.g. Hive Metastore, DBFS, no-isolation shared clusters) for newly created workspaces at the account level. Affects all new workspaces in the Databricks account, not just this deployment.',
+    required: false,
+    sensitive: true,
+    default: false,
+    nullable: false,
+    ui: {
+      label: 'Disable Legacy Features (Account-Level)',
+      group: 'security',
+      order: 4,
+      inputType: 'checkbox',
+      helpText: 'Disable legacy features (Hive Metastore, DBFS, no-isolation shared clusters) for all newly created workspaces in the Databricks account. NOTE: this affects the entire account, not just this deployment.',
+      width: 'half',
     },
   },
 
