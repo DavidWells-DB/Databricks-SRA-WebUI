@@ -24,6 +24,25 @@ const customMode: DeploymentMode = {
   defaultOverrides: {},
 };
 
+const serverlessMode: DeploymentMode = {
+  id: 'serverless',
+  label: 'Serverless-Only',
+  description: 'Serverless mode',
+  variables: [],
+  fixedValues: { compute_mode: 'SERVERLESS' },
+  requiredOverrides: {},
+  defaultOverrides: {},
+};
+
+function minimalServerlessValues(): FormValues {
+  return {
+    region: 'us-east-1',
+    admin_user: 'admin@example.com',
+    databricks_account_id: '',
+    resource_prefix: 'serverless-sra',
+  };
+}
+
 function minimalIsolatedValues(): FormValues {
   return {
     aws_account_id: '',
@@ -327,6 +346,69 @@ describe('generateAwsTfvars', () => {
     expect(output).not.toContain('custom_metastore_name');
   });
 
+  // ── Compute mode ───────────────────────────────────────────────────────────
+
+  it('emits compute_mode = "HYBRID" for isolated/custom modes', () => {
+    expect(generateAwsTfvars(minimalIsolatedValues(), isolatedMode)).toContain('compute_mode = "HYBRID"');
+    expect(generateAwsTfvars(minimalCustomValues(), customMode)).toContain('compute_mode = "HYBRID"');
+  });
+
+  it('emits compute_mode = "SERVERLESS" for serverless mode', () => {
+    const output = generateAwsTfvars(minimalServerlessValues(), serverlessMode);
+    expect(output).toContain('compute_mode = "SERVERLESS"');
+  });
+
+  // ── Serverless mode behavior ─────────────────────────────────────────────────
+
+  it('omits the aws_account_id required reminder in serverless mode', () => {
+    const output = generateAwsTfvars(minimalServerlessValues(), serverlessMode);
+    expect(output).not.toContain('aws_account_id = ""  # Required');
+    expect(output).toContain('# aws_account_id is not required for SERVERLESS');
+  });
+
+  it('emits aws_account_id when provided even in serverless mode', () => {
+    const values = minimalServerlessValues();
+    values.aws_account_id = '123456789012';
+    const output = generateAwsTfvars(values, serverlessMode);
+    expect(output).toContain('aws_account_id = "123456789012"');
+  });
+
+  it('omits the network configuration block in serverless mode', () => {
+    const output = generateAwsTfvars(minimalServerlessValues(), serverlessMode);
+    expect(output).not.toContain('network_configuration =');
+    expect(output).toContain('# Not applicable for SERVERLESS');
+  });
+
+  // ── New security / feature flags ─────────────────────────────────────────────
+
+  it('emits enhanced security monitoring, automatic cluster update, and account-level legacy disable when enabled', () => {
+    const values = minimalIsolatedValues();
+    values.enable_enhanced_security_monitoring = true;
+    values.enable_automatic_cluster_update = true;
+    values.disable_legacy_features_at_account_level = true;
+    const output = generateAwsTfvars(values, isolatedMode);
+    expect(output).toContain('enable_enhanced_security_monitoring = true');
+    expect(output).toContain('enable_automatic_cluster_update = true');
+    expect(output).toContain('disable_legacy_features_at_account_level = true');
+  });
+
+  it('omits the new security flags when left at default (false)', () => {
+    const output = generateAwsTfvars(minimalIsolatedValues(), isolatedMode);
+    expect(output).not.toContain('enable_enhanced_security_monitoring');
+    expect(output).not.toContain('enable_automatic_cluster_update');
+    expect(output).not.toContain('disable_legacy_features_at_account_level');
+  });
+
+  it('emits context_based_ingress_ip_acl only when non-empty', () => {
+    const empty = generateAwsTfvars(minimalIsolatedValues(), isolatedMode);
+    expect(empty).not.toContain('context_based_ingress_ip_acl');
+
+    const values = minimalIsolatedValues();
+    values.context_based_ingress_ip_acl = ['203.0.113.0/24', '198.51.100.10/32'];
+    const output = generateAwsTfvars(values, isolatedMode);
+    expect(output).toContain('context_based_ingress_ip_acl = ["203.0.113.0/24", "198.51.100.10/32"]');
+  });
+
   // ── Structural checks ────────────────────────────────────────────────────
 
   it('output ends with a newline', () => {
@@ -361,6 +443,13 @@ describe('generateAwsTfvars', () => {
 
   it('matches snapshot for custom mode with minimal values', () => {
     const output = generateAwsTfvars(minimalCustomValues(), customMode);
+    expect(output).toMatchSnapshot();
+  });
+
+  // ── Snapshot test for serverless mode ─────────────────────────────────────
+
+  it('matches snapshot for serverless mode with minimal values', () => {
+    const output = generateAwsTfvars(minimalServerlessValues(), serverlessMode);
     expect(output).toMatchSnapshot();
   });
 
